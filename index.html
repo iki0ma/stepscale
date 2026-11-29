@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-palette="horizon" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -8,7 +8,7 @@
     name="description"
     content="Forecast your day-by-day weight trajectory using your body metrics, daily step count, and calorie intake plan. Works offline as an installable PWA."
   />
-  <meta name="theme-color" id="theme-color-meta" content="#F4F6F7" />
+  <meta name="theme-color" id="theme-color-meta" content="#F6F9FC" />
   <meta name="color-scheme" content="light dark" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -18,12 +18,21 @@
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem('stepscale_theme');
+        var bgMap = {
+          horizon: { light: '#F6F9FC', dark: '#060E1A' },
+          offgrid: { light: '#F4F4F4', dark: '#0B0B0C' },
+          arc:     { light: '#F3F4F7', dark: '#08091A' },
+          typhoon: { light: '#F5F5F2', dark: '#0A0B08' }
+        };
+        var savedPalette = localStorage.getItem('stepscale_palette');
+        var palette = bgMap[savedPalette] ? savedPalette : 'horizon';
+        var savedMode = localStorage.getItem('stepscale_mode') || 'system';
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
-        document.documentElement.dataset.theme = theme;
+        var resolved = savedMode === 'dark' || savedMode === 'light' ? savedMode : (prefersDark ? 'dark' : 'light');
+        document.documentElement.dataset.palette = palette;
+        document.documentElement.dataset.theme = resolved;
         var meta = document.getElementById('theme-color-meta');
-        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0A1116' : '#F4F6F7');
+        if (meta) meta.setAttribute('content', bgMap[palette][resolved]);
       } catch (e) {}
     })();
   </script>
@@ -35,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="./styles.css" />
@@ -47,49 +56,36 @@
     <div class="container topbar-inner">
       <a class="brand" href="./" aria-label="StepScale home">
         <svg class="brand-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-          <rect width="32" height="32" rx="8" fill="#0D6E52" />
-          <rect class="mark-bar b1" x="5.5" y="19" width="4.2" height="7.5" rx="1.2" fill="#A7F3D0" />
-          <rect class="mark-bar b2" x="11.2" y="15" width="4.2" height="11.5" rx="1.2" fill="#A7F3D0" />
-          <rect class="mark-bar b3" x="17" y="10.5" width="4.2" height="16" rx="1.2" fill="#FFFFFF" />
-          <rect class="mark-bar b4" x="22.8" y="6" width="4.2" height="20.5" rx="1.2" fill="#FFFFFF" />
+          <rect class="mark-bg" width="32" height="32" rx="7" />
+          <rect class="mark-bar-muted" x="5.5" y="19" width="4.2" height="7.5" rx="1" />
+          <rect class="mark-bar-muted" x="11.2" y="15" width="4.2" height="11.5" rx="1" />
+          <rect class="mark-bar-accent" x="17" y="10.5" width="4.2" height="16" rx="1" />
+          <rect class="mark-bar-accent" x="22.8" y="6" width="4.2" height="20.5" rx="1" />
         </svg>
         <span class="brand-wordmark">StepScale</span>
       </a>
 
       <div class="topbar-controls">
-        <fieldset class="segmented unit-segmented" aria-label="Unit system">
+        <fieldset class="segmented desktop-unit-toggle" aria-label="Unit system">
           <legend class="sr-only">Unit system</legend>
-          <input type="radio" name="unit" id="unit-metric" value="metric" checked />
-          <label for="unit-metric"><span class="label-full">Metric (kg / cm)</span><span class="label-short">kg / cm</span></label>
-          <input type="radio" name="unit" id="unit-imperial" value="imperial" />
-          <label for="unit-imperial"><span class="label-full">Imperial (lb / ft)</span><span class="label-short">lb / ft</span></label>
+          <input type="radio" name="unitTop" id="unit-top-metric" value="metric" checked />
+          <label for="unit-top-metric">Metric (kg / cm)</label>
+          <input type="radio" name="unitTop" id="unit-top-imperial" value="imperial" />
+          <label for="unit-top-imperial">Imperial (lb / ft)</label>
         </fieldset>
 
         <button
           type="button"
-          class="icon-toggle"
-          id="theme-toggle"
-          aria-label="Toggle dark mode"
-          title="Toggle color theme"
+          class="settings-trigger"
+          id="open-settings-btn"
+          aria-haspopup="dialog"
+          aria-controls="settings-dialog"
         >
-          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2" />
-            <path d="M12 20v2" />
-            <path d="m4.93 4.93 1.41 1.41" />
-            <path d="m17.66 17.66 1.41 1.41" />
-            <path d="M2 12h2" />
-            <path d="M20 12h2" />
-            <path d="m6.34 17.66-1.41 1.41" />
-            <path d="m19.07 4.93-1.41 1.41" />
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
           </svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-          </svg>
-        </button>
-
-        <button type="button" class="btn-primary install-btn" id="install-btn" hidden>
-          Install app
+          <span>Settings</span>
         </button>
       </div>
     </div>
@@ -446,20 +442,108 @@
     </div>
   </footer>
 
-  <!-- Lightweight iOS / Manual Install Sheet -->
-  <dialog class="install-dialog" id="install-dialog" aria-labelledby="install-dialog-title">
-    <div class="dialog-inner">
-      <h2 id="install-dialog-title" class="panel-heading">Install StepScale on your device</h2>
-      <p class="body-prose" id="install-dialog-copy">
-        Add StepScale to your home screen for full-screen access and offline calculations.
-      </p>
-      <ol class="dialog-steps" id="install-dialog-steps">
-        <li>Open your browser's share or menu button.</li>
-        <li>Choose <strong>Add to Home Screen</strong> or <strong>Install app</strong>.</li>
-        <li>Confirm to launch StepScale like a native app.</li>
-      </ol>
-      <div class="dialog-actions">
-        <button type="button" class="btn-primary" id="close-install-dialog">Done</button>
+  <!-- Settings Modal -->
+  <dialog class="app-dialog settings-dialog" id="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-header">
+      <h2 id="settings-title" class="dialog-title">Settings</h2>
+      <button type="button" class="dialog-close" id="close-settings-btn" aria-label="Close settings">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="dialog-body">
+      <div class="settings-section">
+        <span class="settings-label" id="appearance-label">Appearance</span>
+        <fieldset class="segmented full-width three-way" aria-labelledby="appearance-label">
+          <input type="radio" name="appearanceMode" id="mode-system" value="system" checked />
+          <label for="mode-system">System</label>
+          <input type="radio" name="appearanceMode" id="mode-light" value="light" />
+          <label for="mode-light">Light</label>
+          <input type="radio" name="appearanceMode" id="mode-dark" value="dark" />
+          <label for="mode-dark">Dark</label>
+        </fieldset>
+      </div>
+
+      <div class="settings-section">
+        <span class="settings-label" id="palette-label">Color theme</span>
+        <fieldset class="theme-grid" aria-labelledby="palette-label">
+          <input type="radio" name="colorPalette" id="palette-horizon" value="horizon" checked />
+          <label class="theme-option" for="palette-horizon">
+            <span class="theme-swatches" aria-hidden="true">
+              <i style="background:#081830"></i>
+              <i style="background:#14B0EB"></i>
+              <i style="background:#E6F4FC"></i>
+            </span>
+            <span class="theme-meta">
+              <strong>Horizon</strong>
+              <span>Aerospace blue</span>
+            </span>
+          </label>
+
+          <input type="radio" name="colorPalette" id="palette-offgrid" value="offgrid" />
+          <label class="theme-option" for="palette-offgrid">
+            <span class="theme-swatches" aria-hidden="true">
+              <i style="background:#0A0A0A"></i>
+              <i style="background:#F84E14"></i>
+              <i style="background:#E6E6E6"></i>
+            </span>
+            <span class="theme-meta">
+              <strong>Off-Grid</strong>
+              <span>Signal orange</span>
+            </span>
+          </label>
+
+          <input type="radio" name="colorPalette" id="palette-arc" value="arc" />
+          <label class="theme-option" for="palette-arc">
+            <span class="theme-swatches" aria-hidden="true">
+              <i style="background:#0B0C28"></i>
+              <i style="background:#B2F75E"></i>
+              <i style="background:#E5E7EC"></i>
+            </span>
+            <span class="theme-meta">
+              <strong>Arc</strong>
+              <span>Navigation lime</span>
+            </span>
+          </label>
+
+          <input type="radio" name="colorPalette" id="palette-typhoon" value="typhoon" />
+          <label class="theme-option" for="palette-typhoon">
+            <span class="theme-swatches" aria-hidden="true">
+              <i style="background:#0A0A0A"></i>
+              <i style="background:#C9EA24"></i>
+              <i style="background:#ECECE6"></i>
+            </span>
+            <span class="theme-meta">
+              <strong>Typhoon</strong>
+              <span>Volt chartreuse</span>
+            </span>
+          </label>
+        </fieldset>
+      </div>
+
+      <div class="settings-section">
+        <span class="settings-label" id="settings-unit-label">Units</span>
+        <fieldset class="segmented full-width" aria-labelledby="settings-unit-label">
+          <input type="radio" name="unitSettings" id="unit-settings-metric" value="metric" checked />
+          <label for="unit-settings-metric">Metric (kg / cm)</label>
+          <input type="radio" name="unitSettings" id="unit-settings-imperial" value="imperial" />
+          <label for="unit-settings-imperial">Imperial (lb / ft)</label>
+        </fieldset>
+      </div>
+
+      <div class="settings-section settings-footer-actions">
+        <button type="button" class="btn-primary full-width-btn" id="install-btn" hidden>
+          Install StepScale app
+        </button>
+        <p class="helper-note" id="install-guide-note" hidden>
+          To install manually, open your browser menu and choose Add to Home Screen or Install app.
+        </p>
+        <button type="button" class="text-action" id="settings-reset-btn">
+          Reset calculator defaults
+        </button>
       </div>
     </div>
   </dialog>

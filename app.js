@@ -20,11 +20,16 @@ import {
 import { ProjectionChart } from './chart.js';
 
 const STORAGE_KEY = 'stepscale_state_v1';
-const THEME_KEY = 'stepscale_theme';
-const THEME_COLORS = {
-  light: '#F4F6F7',
-  dark: '#0A1116'
+const PALETTE_KEY = 'stepscale_palette';
+const MODE_KEY = 'stepscale_mode';
+
+const PALETTE_BG_COLORS = {
+  horizon: { light: '#F6F9FC', dark: '#060E1A' },
+  offgrid: { light: '#F4F4F4', dark: '#0B0B0C' },
+  arc: { light: '#F3F4F7', dark: '#08091A' },
+  typhoon: { light: '#F5F5F2', dark: '#0A0B08' }
 };
+
 const STEP_LEVELS = [4000, 7500, 10000, 12500, 15000];
 
 function createDefaultState() {
@@ -86,17 +91,24 @@ function formatWalkDuration(steps) {
 }
 
 const state = loadState();
+let currentPalette = 'horizon';
+let currentAppearanceMode = 'system';
 
 // DOM references
 const els = {
   topbar: document.getElementById('topbar'),
   themeMeta: document.getElementById('theme-color-meta'),
-  themeToggle: document.getElementById('theme-toggle'),
+  openSettingsBtn: document.getElementById('open-settings-btn'),
+  settingsDialog: document.getElementById('settings-dialog'),
+  closeSettingsBtn: document.getElementById('close-settings-btn'),
+  appearanceRadios: document.querySelectorAll('input[name="appearanceMode"]'),
+  paletteRadios: document.querySelectorAll('input[name="colorPalette"]'),
+  unitTopRadios: document.querySelectorAll('input[name="unitTop"]'),
+  unitSettingsRadios: document.querySelectorAll('input[name="unitSettings"]'),
   installBtn: document.getElementById('install-btn'),
-  installDialog: document.getElementById('install-dialog'),
-  closeInstallDialog: document.getElementById('close-install-dialog'),
+  installGuideNote: document.getElementById('install-guide-note'),
+  settingsResetBtn: document.getElementById('settings-reset-btn'),
 
-  unitRadios: document.querySelectorAll('input[name="unit"]'),
   sexRadios: document.querySelectorAll('input[name="sex"]'),
   calorieModeRadios: document.querySelectorAll('input[name="calorieMode"]'),
   viewModeRadios: document.querySelectorAll('input[name="viewMode"]'),
@@ -174,65 +186,100 @@ const els = {
 const chart = new ProjectionChart(els.chartContainer, els.chartTooltip);
 let lastProjection = null;
 
-// Theme Management (syncs data-theme + PWA status/nav bar theme-color seamlessly)
-function applyTheme(theme, persist = false) {
-  const resolved = theme === 'dark' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = resolved;
+// Theme & Palette Management
+function resolveAppearance(mode) {
+  if (mode === 'dark' || mode === 'light') return mode;
+  const prefersDark =
+    window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return prefersDark ? 'dark' : 'light';
+}
+
+function applyAppearanceAndPalette(palette, mode, persist = false) {
+  currentPalette = PALETTE_BG_COLORS[palette] ? palette : 'horizon';
+  currentAppearanceMode = mode === 'dark' || mode === 'light' ? mode : 'system';
+  const resolvedTheme = resolveAppearance(currentAppearanceMode);
+
+  document.documentElement.dataset.palette = currentPalette;
+  document.documentElement.dataset.theme = resolvedTheme;
+
+  const bgHex = PALETTE_BG_COLORS[currentPalette][resolvedTheme];
   if (els.themeMeta) {
-    els.themeMeta.setAttribute('content', THEME_COLORS[resolved]);
+    els.themeMeta.setAttribute('content', bgHex);
   }
   const appleStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
   if (appleStatus) {
-    appleStatus.setAttribute('content', resolved === 'dark' ? 'black-translucent' : 'default');
+    appleStatus.setAttribute('content', resolvedTheme === 'dark' ? 'black-translucent' : 'default');
   }
-  if (els.themeToggle) {
-    els.themeToggle.setAttribute(
-      'aria-label',
-      resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
-    );
-    els.themeToggle.setAttribute(
-      'title',
-      resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
-    );
-  }
+
+  els.paletteRadios.forEach((r) => {
+    r.checked = r.value === currentPalette;
+  });
+  els.appearanceRadios.forEach((r) => {
+    r.checked = r.value === currentAppearanceMode;
+  });
+
   if (persist) {
     try {
-      localStorage.setItem(THEME_KEY, resolved);
+      localStorage.setItem(PALETTE_KEY, currentPalette);
+      localStorage.setItem(MODE_KEY, currentAppearanceMode);
     } catch {
       // Storage unavailable
     }
   }
+
   chart.refreshTheme();
 }
 
-function initTheme() {
-  let saved = null;
+function initAppearance() {
+  let savedPalette = 'horizon';
+  let savedMode = 'system';
   try {
-    saved = localStorage.getItem(THEME_KEY);
+    const p = localStorage.getItem(PALETTE_KEY);
+    if (p && PALETTE_BG_COLORS[p]) savedPalette = p;
+    const m = localStorage.getItem(MODE_KEY);
+    if (m === 'light' || m === 'dark' || m === 'system') savedMode = m;
   } catch {
-    saved = null;
+    // Storage unavailable
   }
-  const prefersDark =
-    window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const initial = saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light';
-  applyTheme(initial, false);
+
+  applyAppearanceAndPalette(savedPalette, savedMode, false);
 
   if (window.matchMedia) {
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-      try {
-        if (!localStorage.getItem(THEME_KEY)) {
-          applyTheme(e.matches ? 'dark' : 'light', false);
-        }
-      } catch {
-        applyTheme(e.matches ? 'dark' : 'light', false);
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (currentAppearanceMode === 'system') {
+        applyAppearanceAndPalette(currentPalette, 'system', false);
       }
     });
   }
 }
 
-els.themeToggle.addEventListener('click', () => {
-  const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-  applyTheme(current === 'dark' ? 'light' : 'dark', true);
+// Settings modal open/close
+els.openSettingsBtn.addEventListener('click', () => {
+  els.settingsDialog.showModal();
+});
+
+els.closeSettingsBtn.addEventListener('click', () => {
+  els.settingsDialog.close();
+});
+
+els.settingsDialog.addEventListener('click', (e) => {
+  if (e.target === els.settingsDialog) {
+    els.settingsDialog.close();
+  }
+});
+
+els.appearanceRadios.forEach((radio) => {
+  radio.addEventListener('change', () => {
+    if (!radio.checked) return;
+    applyAppearanceAndPalette(currentPalette, radio.value, true);
+  });
+});
+
+els.paletteRadios.forEach((radio) => {
+  radio.addEventListener('change', () => {
+    if (!radio.checked) return;
+    applyAppearanceAndPalette(radio.value, currentAppearanceMode, true);
+  });
 });
 
 function setSliderFill(slider) {
@@ -324,7 +371,10 @@ function renderWeekdayInputs() {
 }
 
 function syncControlsFromState() {
-  els.unitRadios.forEach((r) => {
+  els.unitTopRadios.forEach((r) => {
+    r.checked = r.value === state.unit;
+  });
+  els.unitSettingsRadios.forEach((r) => {
     r.checked = r.value === state.unit;
   });
   els.sexRadios.forEach((r) => {
@@ -599,13 +649,21 @@ function downloadCsv() {
   URL.revokeObjectURL(url);
 }
 
-// Event Listeners
-els.unitRadios.forEach((radio) => {
+function setUnit(unitValue) {
+  state.unit = unitValue;
+  syncControlsFromState();
+  updateDisplay();
+}
+
+els.unitTopRadios.forEach((radio) => {
   radio.addEventListener('change', () => {
-    if (!radio.checked) return;
-    state.unit = radio.value;
-    syncControlsFromState();
-    updateDisplay();
+    if (radio.checked) setUnit(radio.value);
+  });
+});
+
+els.unitSettingsRadios.forEach((radio) => {
+  radio.addEventListener('change', () => {
+    if (radio.checked) setUnit(radio.value);
   });
 });
 
@@ -829,13 +887,19 @@ els.sensitivityList.addEventListener('click', (e) => {
 
 els.exportCsvBtn.addEventListener('click', downloadCsv);
 
-els.resetDefaultsBtn.addEventListener('click', () => {
+function resetCalculator() {
   const fresh = createDefaultState();
   Object.assign(state, fresh);
   syncControlsFromState();
   if (state.calorieMode === 'week') renderWeeklyInputs(13);
   if (state.calorieMode === 'day') renderWeekdayInputs();
   updateDisplay();
+}
+
+els.resetDefaultsBtn.addEventListener('click', resetCalculator);
+els.settingsResetBtn.addEventListener('click', () => {
+  resetCalculator();
+  els.settingsDialog.close();
 });
 
 // Sticky header scroll separation
@@ -865,6 +929,7 @@ window.addEventListener('beforeinstallprompt', (event) => {
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
   els.installBtn.hidden = true;
+  els.installGuideNote.hidden = true;
 });
 
 els.installBtn.addEventListener('click', async () => {
@@ -876,12 +941,8 @@ els.installBtn.addEventListener('click', async () => {
     }
     deferredInstallPrompt = null;
   } else {
-    els.installDialog.showModal();
+    els.installGuideNote.hidden = false;
   }
-});
-
-els.closeInstallDialog.addEventListener('click', () => {
-  els.installDialog.close();
 });
 
 if ('serviceWorker' in navigator) {
@@ -893,6 +954,6 @@ if ('serviceWorker' in navigator) {
 }
 
 // Initial boot
-initTheme();
+initAppearance();
 syncControlsFromState();
 updateDisplay();

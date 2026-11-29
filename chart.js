@@ -91,11 +91,11 @@ export class ProjectionChart {
       `${linePath} L${points[points.length - 1][0].toFixed(2)},${(pad.top + plotH).toFixed(2)} ` +
       `L${points[0][0].toFixed(2)},${(pad.top + plotH).toFixed(2)} Z`;
 
+    const rootStyles = getComputedStyle(document.documentElement);
+    const areaColor = rootStyles.getPropertyValue('--chart-area').trim() || '#14B0EB';
     const isDark = document.documentElement.dataset.theme === 'dark';
-    const areaColor = isDark ? '#34D399' : '#0D6E52';
     const areaTopOpacity = isDark ? '0.24' : '0.18';
 
-    // Healthy BMI band intersection with current Y domain
     const healthyMin = toDisplayWeight(healthyRange.minKg);
     const healthyMax = toDisplayWeight(healthyRange.maxKg);
     let healthyBandMarkup = '';
