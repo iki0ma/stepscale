@@ -34,7 +34,6 @@ export class ProjectionChart {
     this.tooltipEl = tooltipEl;
     this.lastData = null;
     this.lastUnit = 'metric';
-    this.activeIndex = null;
 
     this.resizeObserver = new ResizeObserver(() => {
       if (this.lastData) {
@@ -42,6 +41,12 @@ export class ProjectionChart {
       }
     });
     this.resizeObserver.observe(this.container);
+  }
+
+  refreshTheme() {
+    if (this.lastData) {
+      this.render(this.lastData, this.lastUnit);
+    }
   }
 
   render(projection, unit) {
@@ -78,7 +83,6 @@ export class ProjectionChart {
     const yFor = (w) =>
       pad.top + plotH - ((w - yScale.min) / Math.max(0.0001, yScale.max - yScale.min)) * plotH;
 
-    // Build smooth line and area paths
     const points = days.map((d, i) => [xFor(i), yFor(toDisplayWeight(d.weightKg))]);
     const linePath = points
       .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`)
@@ -86,6 +90,10 @@ export class ProjectionChart {
     const areaPath =
       `${linePath} L${points[points.length - 1][0].toFixed(2)},${(pad.top + plotH).toFixed(2)} ` +
       `L${points[0][0].toFixed(2)},${(pad.top + plotH).toFixed(2)} Z`;
+
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const areaColor = isDark ? '#34D399' : '#0D6E52';
+    const areaTopOpacity = isDark ? '0.24' : '0.18';
 
     // Healthy BMI band intersection with current Y domain
     const healthyMin = toDisplayWeight(healthyRange.minKg);
@@ -99,7 +107,7 @@ export class ProjectionChart {
         const showLabel = bandH >= 24 && !isCompact;
         healthyBandMarkup = `
           <rect x="${pad.left}" y="${bandTop.toFixed(1)}" width="${plotW}" height="${bandH.toFixed(1)}"
-            fill="#0D6E52" fill-opacity="0.06" />
+            class="chart-healthy-band" />
           ${
             showLabel
               ? `<text x="${(pad.left + plotW - 8).toFixed(1)}" y="${(bandTop + 18).toFixed(1)}"
@@ -110,7 +118,6 @@ export class ProjectionChart {
       }
     }
 
-    // Y-axis gridlines and ticks
     const yGridMarkup = yScale.ticks
       .map((tick) => {
         const y = yFor(tick);
@@ -122,7 +129,6 @@ export class ProjectionChart {
       })
       .join('');
 
-    // X-axis date ticks (evenly spaced, avoiding edge overlap)
     const xTickCount = isCompact ? 4 : 6;
     const xIndices = [];
     for (let t = 0; t < xTickCount; t++) {
@@ -142,7 +148,6 @@ export class ProjectionChart {
       })
       .join('');
 
-    // Start weight dashed baseline
     const startY = yFor(weights[0]);
     const endX = points[points.length - 1][0];
     const endY = points[points.length - 1][1];
@@ -160,8 +165,8 @@ export class ProjectionChart {
         aria-label="Weight projection chart from ${formatDateLong(days[0].date)} to ${formatDateLong(days[days.length - 1].date)}">
         <defs>
           <linearGradient id="stepScaleAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#0D6E52" stop-opacity="0.18" />
-            <stop offset="100%" stop-color="#0D6E52" stop-opacity="0.01" />
+            <stop offset="0%" stop-color="${areaColor}" stop-opacity="${areaTopOpacity}" />
+            <stop offset="100%" stop-color="${areaColor}" stop-opacity="0.01" />
           </linearGradient>
         </defs>
 
@@ -172,9 +177,10 @@ export class ProjectionChart {
           class="chart-baseline" />
 
         <path d="${areaPath}" fill="url(#stepScaleAreaGrad)" />
-        <path d="${linePath}" fill="none" stroke="#0D6E52" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="${linePath}" class="chart-line-path" />
 
         <circle cx="${points[0][0].toFixed(1)}" cy="${startY.toFixed(1)}" r="4.5" class="chart-anchor-start" />
+        <circle cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="10.5" class="chart-anchor-halo" />
         <circle cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="5" class="chart-anchor-end" />
 
         <text x="${(points[0][0] + 8).toFixed(1)}" y="${startLabelY.toFixed(1)}" text-anchor="start" class="chart-endpoint-label">
@@ -241,8 +247,8 @@ export class ProjectionChart {
       `;
       this.tooltipEl.hidden = false;
 
-      const tipW = this.tooltipEl.offsetWidth || 210;
-      const tipH = this.tooltipEl.offsetHeight || 120;
+      const tipW = this.tooltipEl.offsetWidth || 218;
+      const tipH = this.tooltipEl.offsetHeight || 124;
       const preferLeft = px + 18 + tipW > width - 8;
       let left = preferLeft ? px - tipW - 14 : px + 14;
       left = Math.max(8, Math.min(width - tipW - 8, left));

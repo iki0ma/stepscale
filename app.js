@@ -20,6 +20,11 @@ import {
 import { ProjectionChart } from './chart.js';
 
 const STORAGE_KEY = 'stepscale_state_v1';
+const THEME_KEY = 'stepscale_theme';
+const THEME_COLORS = {
+  light: '#F4F6F7',
+  dark: '#0A1116'
+};
 const STEP_LEVELS = [4000, 7500, 10000, 12500, 15000];
 
 function createDefaultState() {
@@ -71,11 +76,22 @@ function saveState(state) {
   }
 }
 
+function formatWalkDuration(steps) {
+  const totalMin = Math.round(steps / 100);
+  if (totalMin <= 0) return '0 min walk';
+  if (totalMin < 60) return `${totalMin} min walk`;
+  const hrs = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  return mins === 0 ? `${hrs} hr walk` : `${hrs} hr ${mins} min walk`;
+}
+
 const state = loadState();
 
 // DOM references
 const els = {
   topbar: document.getElementById('topbar'),
+  themeMeta: document.getElementById('theme-color-meta'),
+  themeToggle: document.getElementById('theme-toggle'),
   installBtn: document.getElementById('install-btn'),
   installDialog: document.getElementById('install-dialog'),
   closeInstallDialog: document.getElementById('close-install-dialog'),
@@ -100,6 +116,8 @@ const els = {
 
   stepsInput: document.getElementById('steps-input'),
   stepsSlider: document.getElementById('steps-slider'),
+  stepsCadenceBars: document.getElementById('steps-cadence-bars'),
+  stepsTicks: document.getElementById('steps-ticks'),
   stepsReadout: document.getElementById('steps-readout'),
 
   durationSelect: document.getElementById('duration-select'),
@@ -156,6 +174,67 @@ const els = {
 const chart = new ProjectionChart(els.chartContainer, els.chartTooltip);
 let lastProjection = null;
 
+// Theme Management (syncs data-theme + PWA status/nav bar theme-color seamlessly)
+function applyTheme(theme, persist = false) {
+  const resolved = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = resolved;
+  if (els.themeMeta) {
+    els.themeMeta.setAttribute('content', THEME_COLORS[resolved]);
+  }
+  const appleStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (appleStatus) {
+    appleStatus.setAttribute('content', resolved === 'dark' ? 'black-translucent' : 'default');
+  }
+  if (els.themeToggle) {
+    els.themeToggle.setAttribute(
+      'aria-label',
+      resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+    );
+    els.themeToggle.setAttribute(
+      'title',
+      resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+    );
+  }
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, resolved);
+    } catch {
+      // Storage unavailable
+    }
+  }
+  chart.refreshTheme();
+}
+
+function initTheme() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(THEME_KEY);
+  } catch {
+    saved = null;
+  }
+  const prefersDark =
+    window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const initial = saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light';
+  applyTheme(initial, false);
+
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+      try {
+        if (!localStorage.getItem(THEME_KEY)) {
+          applyTheme(e.matches ? 'dark' : 'light', false);
+        }
+      } catch {
+        applyTheme(e.matches ? 'dark' : 'light', false);
+      }
+    });
+  }
+}
+
+els.themeToggle.addEventListener('click', () => {
+  const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  applyTheme(current === 'dark' ? 'light' : 'dark', true);
+});
+
 function setSliderFill(slider) {
   const min = Number(slider.min) || 0;
   const max = Number(slider.max) || 100;
@@ -164,9 +243,22 @@ function setSliderFill(slider) {
   slider.style.setProperty('--pct', `${pct.toFixed(1)}%`);
 }
 
+function updateCadenceVisuals(steps) {
+  const bars = els.stepsCadenceBars?.children;
+  if (bars) {
+    const litCount = Math.round((clamp(steps, 0, 25000) / 25000) * bars.length);
+    for (let i = 0; i < bars.length; i++) {
+      bars[i].classList.toggle('is-lit', i < litCount);
+    }
+  }
+  if (els.stepsTicks) {
+    els.stepsTicks.querySelectorAll('span[data-step-tick]').forEach((tick) => {
+      tick.classList.toggle('is-current', Number(tick.dataset.stepTick) === steps);
+    });
+  }
+}
+
 function bmiToPercent(bmiVal) {
-  // Maps BMI 15..35 across 0%..100% matching the 4 visual zones:
-  // 15-18.5 (17.5%), 18.5-25 (32.5%), 25-30 (25%), 30-35 (25%)
   return clamp(((bmiVal - 15) / 20) * 100, 1, 99);
 }
 
@@ -189,7 +281,10 @@ function renderWeeklyInputs(weeksCount) {
   const frag = document.createDocumentFragment();
   for (let w = 0; w < weeksCount; w++) {
     const startIso = addDaysISO(state.startDate, w * 7);
-    const endIso = addDaysISO(state.startDate, Math.min(diffDaysISO(state.startDate, state.targetDate), w * 7 + 6));
+    const endIso = addDaysISO(
+      state.startDate,
+      Math.min(diffDaysISO(state.startDate, state.targetDate), w * 7 + 6)
+    );
     const row = document.createElement('div');
     row.className = 'schedule-item';
     row.innerHTML = `
@@ -270,6 +365,7 @@ function syncControlsFromState() {
   els.stepsInput.value = String(Math.round(state.dailySteps));
   els.stepsSlider.value = String(clamp(state.dailySteps, 0, 25000));
   setSliderFill(els.stepsSlider);
+  updateCadenceVisuals(state.dailySteps);
 
   els.startDate.value = state.startDate;
   els.targetDate.value = state.targetDate;
@@ -292,10 +388,12 @@ function updateDisplay() {
   lastProjection = projection;
   const { days, summary, spanDays, weeksCount, clampedTarget } = projection;
 
-  // Date warning if clamped
+  updateCadenceVisuals(state.dailySteps);
+
   const rawDiff = diffDaysISO(state.startDate, state.targetDate);
   if (rawDiff < 1) {
-    els.dateWarning.textContent = 'Target date must be after start date. Showing a 1-day minimum forecast.';
+    els.dateWarning.textContent =
+      'Target date must be after start date. Showing a 1-day minimum forecast.';
     els.dateWarning.hidden = false;
   } else if (clampedTarget) {
     els.dateWarning.textContent = 'Forecast is capped at 730 days (2 years) for clarity.';
@@ -304,14 +402,13 @@ function updateDisplay() {
     els.dateWarning.hidden = true;
   }
 
-  // Step physiological readout
   const distStr = formatDistance(summary.startDistanceKm, state.unit);
+  const walkTimeStr = formatWalkDuration(state.dailySteps);
   els.stepsReadout.innerHTML =
-    `Approx. <strong>${distStr}/day</strong> · ` +
-    `<span class="accent-num">+${formatNumber(summary.startStepBurn)} kcal/day</span> from steps · ` +
+    `<strong>${distStr}</strong> (${walkTimeStr}) · ` +
+    `<span class="accent-num">+${formatNumber(summary.startStepBurn)} kcal/day</span> · ` +
     `${summary.equivalentMultiplier.toFixed(2)}x BMR`;
 
-  // Calorie subpanel notes
   const sameBalance = summary.startTdee - state.dailyCalories;
   if (Math.abs(sameBalance) < 1) {
     els.caloriesSameNote.textContent = 'Matches your starting maintenance TDEE.';
@@ -337,7 +434,6 @@ function updateDisplay() {
     els.weekdaySummaryNote.textContent = `Weekly average: ${formatNumber(wkAvg)} kcal/day`;
   }
 
-  // Outcome headline
   els.projectedDateLabel.textContent = `Projected weight on ${formatDateLong(summary.endDate)}`;
   els.projectedWeightVal.textContent = formatWeight(summary.endWeightKg, state.unit);
   els.projectedDeltaVal.textContent = formatWeightDelta(summary.totalChangeKg, state.unit);
@@ -352,14 +448,12 @@ function updateDisplay() {
   els.projectedSpanSub.textContent =
     `Over ${spanDays} ${spanDays === 1 ? 'day' : 'days'} (${formatWeightDelta(weeklyRateKg, state.unit)}/week avg)`;
 
-  // BMI bar
   els.bmiShiftText.textContent = `${summary.startBmi.value.toFixed(1)} to ${summary.endBmi.value.toFixed(1)}`;
   els.bmiMarkerStart.style.left = `${bmiToPercent(summary.startBmi.value)}%`;
   els.bmiMarkerEnd.style.left = `${bmiToPercent(summary.endBmi.value)}%`;
   els.bmiNowCaption.textContent = `Now: ${summary.startBmi.value.toFixed(1)} (${summary.startBmi.category})`;
   els.bmiEndCaption.textContent = `Target: ${summary.endBmi.value.toFixed(1)} (${summary.endBmi.category})`;
 
-  // KPI strip
   els.kpiBmr.textContent = formatNumber(summary.startBmr);
   els.kpiStepBurn.textContent = `+${formatNumber(summary.startStepBurn)}`;
   const stepsLabel =
@@ -384,19 +478,16 @@ function updateDisplay() {
     els.kpiBalanceSub.textContent = 'kcal/day avg surplus';
   }
 
-  // Viz header metadata
   els.vizMetaLine.textContent =
     `${formatDateShort(summary.startDate)} to ${formatDateShort(summary.endDate)} · ` +
     `${formatNumber(summary.averageIntake)} kcal/day avg intake`;
 
-  // Chart or Table
   if (state.viewMode === 'graph') {
     chart.render(projection, state.unit);
   } else {
     renderTable(days);
   }
 
-  // Below-the-fold step sensitivity comparison
   renderStepSensitivity();
   saveState(state);
 }
@@ -578,11 +669,16 @@ els.customBmrInput.addEventListener('input', () => {
   }
 });
 
-els.stepsSlider.addEventListener('input', () => {
-  state.dailySteps = clamp(parseInt(els.stepsSlider.value, 10) || 0, 0, 50000);
+function setSteps(steps) {
+  state.dailySteps = clamp(steps, 0, 50000);
   els.stepsInput.value = String(state.dailySteps);
+  els.stepsSlider.value = String(clamp(state.dailySteps, 0, 25000));
   setSliderFill(els.stepsSlider);
   updateDisplay();
+}
+
+els.stepsSlider.addEventListener('input', () => {
+  setSteps(parseInt(els.stepsSlider.value, 10) || 0);
 });
 
 els.stepsInput.addEventListener('input', () => {
@@ -593,6 +689,13 @@ els.stepsInput.addEventListener('input', () => {
     setSliderFill(els.stepsSlider);
     updateDisplay();
   }
+});
+
+els.stepsTicks.addEventListener('click', (e) => {
+  const tick = e.target.closest('span[data-step-tick]');
+  if (!tick) return;
+  const steps = parseInt(tick.dataset.stepTick, 10);
+  if (Number.isFinite(steps)) setSteps(steps);
 });
 
 els.durationSelect.addEventListener('change', () => {
@@ -615,7 +718,9 @@ els.startDate.addEventListener('change', () => {
     }
     syncDurationSelect();
     if (state.calorieMode === 'week') {
-      renderWeeklyInputs(Math.ceil(Math.max(1, diffDaysISO(state.startDate, state.targetDate)) / 7));
+      renderWeeklyInputs(
+        Math.ceil(Math.max(1, diffDaysISO(state.startDate, state.targetDate)) / 7)
+      );
     }
     updateDisplay();
   }
@@ -626,7 +731,9 @@ els.targetDate.addEventListener('change', () => {
     state.targetDate = els.targetDate.value;
     syncDurationSelect();
     if (state.calorieMode === 'week') {
-      renderWeeklyInputs(Math.ceil(Math.max(1, diffDaysISO(state.startDate, state.targetDate)) / 7));
+      renderWeeklyInputs(
+        Math.ceil(Math.max(1, diffDaysISO(state.startDate, state.targetDate)) / 7)
+      );
     }
     updateDisplay();
   }
@@ -640,7 +747,9 @@ els.calorieModeRadios.forEach((radio) => {
     els.caloriesWeekPanel.hidden = state.calorieMode !== 'week';
     els.caloriesDayPanel.hidden = state.calorieMode !== 'day';
     if (state.calorieMode === 'week') {
-      const weeksCount = Math.ceil(Math.max(1, diffDaysISO(state.startDate, state.targetDate)) / 7);
+      const weeksCount = Math.ceil(
+        Math.max(1, diffDaysISO(state.startDate, state.targetDate)) / 7
+      );
       renderWeeklyInputs(weeksCount);
     } else if (state.calorieMode === 'day') {
       renderWeekdayInputs();
@@ -715,13 +824,7 @@ els.sensitivityList.addEventListener('click', (e) => {
   const row = e.target.closest('.sensitivity-row[data-steps]');
   if (!row) return;
   const steps = parseInt(row.dataset.steps, 10);
-  if (Number.isFinite(steps)) {
-    state.dailySteps = steps;
-    els.stepsInput.value = String(steps);
-    els.stepsSlider.value = String(clamp(steps, 0, 25000));
-    setSliderFill(els.stepsSlider);
-    updateDisplay();
-  }
+  if (Number.isFinite(steps)) setSteps(steps);
 });
 
 els.exportCsvBtn.addEventListener('click', downloadCsv);
@@ -789,6 +892,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Initial render
+// Initial boot
+initTheme();
 syncControlsFromState();
 updateDisplay();

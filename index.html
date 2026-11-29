@@ -8,11 +8,25 @@
     name="description"
     content="Forecast your day-by-day weight trajectory using your body metrics, daily step count, and calorie intake plan. Works offline as an installable PWA."
   />
-  <meta name="theme-color" content="#0D6E52" />
+  <meta name="theme-color" id="theme-color-meta" content="#F4F6F7" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="StepScale" />
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('stepscale_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        var meta = document.getElementById('theme-color-meta');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0A1116' : '#F4F6F7');
+      } catch (e) {}
+    })();
+  </script>
 
   <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
@@ -27,27 +41,52 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <div class="page-atmosphere" aria-hidden="true"></div>
+
   <header class="topbar" id="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="./" aria-label="StepScale home">
-        <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-          <rect width="32" height="32" rx="7" fill="#0D6E52" />
-          <rect x="5.5" y="19" width="4.2" height="7.5" rx="1.2" fill="#A7F3D0" />
-          <rect x="11.2" y="15" width="4.2" height="11.5" rx="1.2" fill="#A7F3D0" />
-          <rect x="17" y="10.5" width="4.2" height="16" rx="1.2" fill="#FFFFFF" />
-          <rect x="22.8" y="6" width="4.2" height="20.5" rx="1.2" fill="#FFFFFF" />
+        <svg class="brand-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0D6E52" />
+          <rect class="mark-bar b1" x="5.5" y="19" width="4.2" height="7.5" rx="1.2" fill="#A7F3D0" />
+          <rect class="mark-bar b2" x="11.2" y="15" width="4.2" height="11.5" rx="1.2" fill="#A7F3D0" />
+          <rect class="mark-bar b3" x="17" y="10.5" width="4.2" height="16" rx="1.2" fill="#FFFFFF" />
+          <rect class="mark-bar b4" x="22.8" y="6" width="4.2" height="20.5" rx="1.2" fill="#FFFFFF" />
         </svg>
         <span class="brand-wordmark">StepScale</span>
       </a>
 
       <div class="topbar-controls">
-        <fieldset class="segmented" aria-label="Unit system">
+        <fieldset class="segmented unit-segmented" aria-label="Unit system">
           <legend class="sr-only">Unit system</legend>
           <input type="radio" name="unit" id="unit-metric" value="metric" checked />
-          <label for="unit-metric">Metric (kg / cm)</label>
+          <label for="unit-metric"><span class="label-full">Metric (kg / cm)</span><span class="label-short">kg / cm</span></label>
           <input type="radio" name="unit" id="unit-imperial" value="imperial" />
-          <label for="unit-imperial">Imperial (lb / ft)</label>
+          <label for="unit-imperial"><span class="label-full">Imperial (lb / ft)</span><span class="label-short">lb / ft</span></label>
         </fieldset>
+
+        <button
+          type="button"
+          class="icon-toggle"
+          id="theme-toggle"
+          aria-label="Toggle dark mode"
+          title="Toggle color theme"
+        >
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" />
+            <path d="M12 20v2" />
+            <path d="m4.93 4.93 1.41 1.41" />
+            <path d="m17.66 17.66 1.41 1.41" />
+            <path d="M2 12h2" />
+            <path d="M20 12h2" />
+            <path d="m6.34 17.66-1.41 1.41" />
+            <path d="m19.07 4.93-1.41 1.41" />
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+        </button>
 
         <button type="button" class="btn-primary install-btn" id="install-btn" hidden>
           Install app
@@ -60,7 +99,7 @@
     <section class="intro-row" aria-labelledby="page-title">
       <h1 id="page-title">Forecast your weight by daily steps</h1>
       <p class="intro-copy">
-        Enter your stats, daily step count, and calorie plan to model day-by-day weight changes with dynamic BMR, step burn, TDEE, and BMI.
+        Dial in your stats, daily step count, and calorie schedule to model day-by-day weight changes with adaptive BMR, step burn, TDEE, and BMI.
       </p>
     </section>
 
@@ -127,7 +166,7 @@
           </div>
         </div>
 
-        <div class="panel-group">
+        <div class="panel-group steps-group">
           <div class="steps-header">
             <h2 class="panel-heading">Daily steps</h2>
             <div class="unit-input steps-number-box">
@@ -144,6 +183,12 @@
             </div>
           </div>
 
+          <div class="cadence-meter" id="steps-cadence-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+
           <div class="slider-block">
             <input
               type="range"
@@ -154,13 +199,13 @@
               step="250"
               aria-label="Daily steps slider"
             />
-            <div class="slider-ticks" aria-hidden="true">
-              <span>0</span>
-              <span>5k</span>
-              <span>10k</span>
-              <span>15k</span>
-              <span>20k</span>
-              <span>25k</span>
+            <div class="slider-ticks" id="steps-ticks">
+              <span data-step-tick="0">0</span>
+              <span data-step-tick="5000">5k</span>
+              <span data-step-tick="10000">10k</span>
+              <span data-step-tick="15000">15k</span>
+              <span data-step-tick="20000">20k</span>
+              <span data-step-tick="25000">25k</span>
             </div>
           </div>
 
@@ -256,18 +301,18 @@
         <section class="summary-surface" aria-label="Projected weight summary">
           <div class="outcome-top">
             <div class="outcome-primary">
-              <p class="metric-label" id="projected-date-label">Projected weight</p>
+              <p class="outcome-label" id="projected-date-label">Projected weight</p>
               <div class="outcome-figure-row">
-                <span class="outcome-weight" id="projected-weight-val">77.8 kg</span>
-                <span class="outcome-delta" id="projected-delta-val">-7.2 kg</span>
+                <span class="outcome-weight" id="projected-weight-val">78.5 kg</span>
+                <span class="outcome-delta" id="projected-delta-val">-6.5 kg</span>
               </div>
-              <p class="metric-sub" id="projected-span-sub"></p>
+              <p class="outcome-sub" id="projected-span-sub"></p>
             </div>
 
             <div class="bmi-progress-block">
               <div class="bmi-header-line">
-                <span class="metric-label">BMI trajectory</span>
-                <span class="bmi-values" id="bmi-shift-text">27.8 to 25.4</span>
+                <span class="outcome-label">BMI trajectory</span>
+                <span class="bmi-values" id="bmi-shift-text">27.8 to 25.6</span>
               </div>
               <div class="bmi-bar" aria-hidden="true">
                 <div class="bmi-zone zone-under"></div>
@@ -278,8 +323,8 @@
                 <span class="bmi-marker marker-end" id="bmi-marker-end" title="Projected BMI"></span>
               </div>
               <div class="bmi-caption-row">
-                <span id="bmi-now-caption">Now: 27.8 (Overweight)</span>
-                <span id="bmi-end-caption">Target: 25.4 (Overweight)</span>
+                <span class="bmi-legend-item"><i class="legend-dot dot-start" aria-hidden="true"></i><span id="bmi-now-caption">Now: 27.8 (Overweight)</span></span>
+                <span class="bmi-legend-item"><i class="legend-dot dot-end" aria-hidden="true"></i><span id="bmi-end-caption">Target: 25.6 (Overweight)</span></span>
               </div>
             </div>
           </div>
@@ -302,7 +347,7 @@
             </div>
             <div class="kpi-cell">
               <span class="metric-label">Daily balance</span>
-              <strong class="kpi-value" id="kpi-balance">-608</strong>
+              <strong class="kpi-value" id="kpi-balance">-555</strong>
               <span class="metric-sub" id="kpi-balance-sub">kcal/day deficit</span>
             </div>
           </div>

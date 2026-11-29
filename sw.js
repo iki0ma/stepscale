@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stepscale-v1';
+const CACHE_NAME = 'stepscale-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -40,7 +40,6 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Navigation requests: network first with offline cache fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -54,7 +53,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin assets & Google Fonts: stale-while-revalidate
   const isSameOrigin = url.origin === self.location.origin;
   const isGoogleFont =
     url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
