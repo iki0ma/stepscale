@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stepscale-v3';
+const CACHE_NAME = 'stepscale-v4';
 const CORE_ASSETS = [
   './',
   './index.html',

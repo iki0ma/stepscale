@@ -97,7 +97,8 @@ let currentAppearanceMode = 'system';
 // DOM references
 const els = {
   topbar: document.getElementById('topbar'),
-  themeMeta: document.getElementById('theme-color-meta'),
+  themeMetaLight: document.getElementById('theme-color-light'),
+  themeMetaDark: document.getElementById('theme-color-dark'),
   openSettingsBtn: document.getElementById('open-settings-btn'),
   settingsDialog: document.getElementById('settings-dialog'),
   closeSettingsBtn: document.getElementById('close-settings-btn'),
@@ -202,9 +203,14 @@ function applyAppearanceAndPalette(palette, mode, persist = false) {
   document.documentElement.dataset.palette = currentPalette;
   document.documentElement.dataset.theme = resolvedTheme;
 
-  const bgHex = PALETTE_BG_COLORS[currentPalette][resolvedTheme];
-  if (els.themeMeta) {
-    els.themeMeta.setAttribute('content', bgHex);
+  const paletteColors = PALETTE_BG_COLORS[currentPalette];
+  if (currentAppearanceMode === 'system') {
+    if (els.themeMetaLight) els.themeMetaLight.setAttribute('content', paletteColors.light);
+    if (els.themeMetaDark) els.themeMetaDark.setAttribute('content', paletteColors.dark);
+  } else {
+    const forcedHex = paletteColors[resolvedTheme];
+    if (els.themeMetaLight) els.themeMetaLight.setAttribute('content', forcedHex);
+    if (els.themeMetaDark) els.themeMetaDark.setAttribute('content', forcedHex);
   }
   const appleStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
   if (appleStatus) {

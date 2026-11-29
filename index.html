@@ -8,11 +8,12 @@
     name="description"
     content="Forecast your day-by-day weight trajectory using your body metrics, daily step count, and calorie intake plan. Works offline as an installable PWA."
   />
-  <meta name="theme-color" id="theme-color-meta" content="#F6F9FC" />
+  <meta name="theme-color" id="theme-color-light" media="(prefers-color-scheme: light)" content="#F6F9FC" />
+  <meta name="theme-color" id="theme-color-dark" media="(prefers-color-scheme: dark)" content="#060E1A" />
   <meta name="color-scheme" content="light dark" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="StepScale" />
 
   <script>
@@ -31,8 +32,16 @@
         var resolved = savedMode === 'dark' || savedMode === 'light' ? savedMode : (prefersDark ? 'dark' : 'light');
         document.documentElement.dataset.palette = palette;
         document.documentElement.dataset.theme = resolved;
-        var meta = document.getElementById('theme-color-meta');
-        if (meta) meta.setAttribute('content', bgMap[palette][resolved]);
+        var lightMeta = document.getElementById('theme-color-light');
+        var darkMeta = document.getElementById('theme-color-dark');
+        if (savedMode === 'system') {
+          if (lightMeta) lightMeta.setAttribute('content', bgMap[palette].light);
+          if (darkMeta) darkMeta.setAttribute('content', bgMap[palette].dark);
+        } else {
+          var forced = bgMap[palette][resolved];
+          if (lightMeta) lightMeta.setAttribute('content', forced);
+          if (darkMeta) darkMeta.setAttribute('content', forced);
+        }
       } catch (e) {}
     })();
   </script>
