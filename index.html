@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>StepScale: Weight Projection by Daily Steps</title>
+  <meta
+    name="description"
+    content="Forecast your day-by-day weight trajectory using your body metrics, daily step count, and calorie intake plan. Works offline as an installable PWA."
+  />
+  <meta name="theme-color" content="#0D6E52" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="StepScale" />
+
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar" id="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./" aria-label="StepScale home">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#0D6E52" />
+          <rect x="5.5" y="19" width="4.2" height="7.5" rx="1.2" fill="#A7F3D0" />
+          <rect x="11.2" y="15" width="4.2" height="11.5" rx="1.2" fill="#A7F3D0" />
+          <rect x="17" y="10.5" width="4.2" height="16" rx="1.2" fill="#FFFFFF" />
+          <rect x="22.8" y="6" width="4.2" height="20.5" rx="1.2" fill="#FFFFFF" />
+        </svg>
+        <span class="brand-wordmark">StepScale</span>
+      </a>
+
+      <div class="topbar-controls">
+        <fieldset class="segmented" aria-label="Unit system">
+          <legend class="sr-only">Unit system</legend>
+          <input type="radio" name="unit" id="unit-metric" value="metric" checked />
+          <label for="unit-metric">Metric (kg / cm)</label>
+          <input type="radio" name="unit" id="unit-imperial" value="imperial" />
+          <label for="unit-imperial">Imperial (lb / ft)</label>
+        </fieldset>
+
+        <button type="button" class="btn-primary install-btn" id="install-btn" hidden>
+          Install app
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell">
+    <section class="intro-row" aria-labelledby="page-title">
+      <h1 id="page-title">Forecast your weight by daily steps</h1>
+      <p class="intro-copy">
+        Enter your stats, daily step count, and calorie plan to model day-by-day weight changes with dynamic BMR, step burn, TDEE, and BMI.
+      </p>
+    </section>
+
+    <section class="workbench" aria-label="Weight projection calculator">
+      <!-- Left Column: Inputs -->
+      <form class="input-panel" id="calculator-form" novalidate>
+        <div class="panel-group">
+          <h2 class="panel-heading">Body metrics</h2>
+
+          <div class="field-row two-col">
+            <div class="field" id="height-metric-wrap">
+              <label for="height-cm">Height (cm)</label>
+              <input type="number" id="height-cm" min="100" max="250" step="1" inputmode="decimal" />
+            </div>
+
+            <div class="field" id="height-imperial-wrap" hidden>
+              <label for="height-ft">Height (ft / in)</label>
+              <div class="split-inputs">
+                <div class="unit-input">
+                  <input type="number" id="height-ft" min="3" max="8" step="1" inputmode="numeric" aria-label="Height feet" />
+                  <span class="input-suffix">ft</span>
+                </div>
+                <div class="unit-input">
+                  <input type="number" id="height-in" min="0" max="11" step="1" inputmode="numeric" aria-label="Height inches" />
+                  <span class="input-suffix">in</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="weight-input" id="weight-label">Weight (kg)</label>
+              <input type="number" id="weight-input" min="30" max="300" step="0.1" inputmode="decimal" />
+            </div>
+          </div>
+
+          <div class="field-row two-col">
+            <div class="field">
+              <label for="age-input">Age</label>
+              <input type="number" id="age-input" min="14" max="100" step="1" inputmode="numeric" />
+            </div>
+
+            <div class="field">
+              <span class="field-label" id="sex-label">Sex</span>
+              <fieldset class="segmented full-width" aria-labelledby="sex-label">
+                <input type="radio" name="sex" id="sex-male" value="male" checked />
+                <label for="sex-male">Male</label>
+                <input type="radio" name="sex" id="sex-female" value="female" />
+                <label for="sex-female">Female</label>
+              </fieldset>
+            </div>
+          </div>
+
+          <div class="switch-row">
+            <label class="switch-control" for="custom-bmr-toggle">
+              <input type="checkbox" id="custom-bmr-toggle" />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span>Use my own BMR</span>
+            </label>
+          </div>
+
+          <div class="field custom-bmr-field" id="custom-bmr-wrap" hidden>
+            <label for="custom-bmr-input">Custom resting BMR (kcal/day)</label>
+            <input type="number" id="custom-bmr-input" min="600" max="5000" step="10" inputmode="numeric" />
+          </div>
+        </div>
+
+        <div class="panel-group">
+          <div class="steps-header">
+            <h2 class="panel-heading">Daily steps</h2>
+            <div class="unit-input steps-number-box">
+              <input
+                type="number"
+                id="steps-input"
+                min="0"
+                max="50000"
+                step="250"
+                inputmode="numeric"
+                aria-label="Daily steps"
+              />
+              <span class="input-suffix">steps</span>
+            </div>
+          </div>
+
+          <div class="slider-block">
+            <input
+              type="range"
+              id="steps-slider"
+              class="range-slider"
+              min="0"
+              max="25000"
+              step="250"
+              aria-label="Daily steps slider"
+            />
+            <div class="slider-ticks" aria-hidden="true">
+              <span>0</span>
+              <span>5k</span>
+              <span>10k</span>
+              <span>15k</span>
+              <span>20k</span>
+              <span>25k</span>
+            </div>
+          </div>
+
+          <p class="steps-readout" id="steps-readout"></p>
+        </div>
+
+        <div class="panel-group">
+          <div class="dates-header">
+            <h2 class="panel-heading">Timeline</h2>
+            <label class="sr-only" for="duration-select">Quick duration</label>
+            <select id="duration-select" class="compact-select" aria-label="Quick duration">
+              <option value="30">30 days</option>
+              <option value="60">60 days</option>
+              <option value="90" selected>90 days</option>
+              <option value="180">180 days</option>
+              <option value="365">1 year</option>
+              <option value="custom">Custom dates</option>
+            </select>
+          </div>
+
+          <div class="field-row two-col">
+            <div class="field">
+              <label for="start-date">Start date</label>
+              <input type="date" id="start-date" />
+            </div>
+            <div class="field">
+              <label for="target-date">Target date</label>
+              <input type="date" id="target-date" />
+            </div>
+          </div>
+          <p class="helper-note" id="date-warning" hidden></p>
+        </div>
+
+        <div class="panel-group">
+          <h2 class="panel-heading">Daily calories</h2>
+
+          <fieldset class="segmented full-width three-way" aria-label="Calorie schedule mode">
+            <input type="radio" name="calorieMode" id="mode-same" value="same" checked />
+            <label for="mode-same">Same every day</label>
+            <input type="radio" name="calorieMode" id="mode-week" value="week" />
+            <label for="mode-week">By week</label>
+            <input type="radio" name="calorieMode" id="mode-day" value="day" />
+            <label for="mode-day">By weekday</label>
+          </fieldset>
+
+          <div id="calories-same-panel" class="calorie-subpanel">
+            <div class="calories-input-row">
+              <label for="daily-calories-input">Daily target</label>
+              <div class="unit-input calories-number-box">
+                <input
+                  type="number"
+                  id="daily-calories-input"
+                  min="500"
+                  max="8000"
+                  step="25"
+                  inputmode="numeric"
+                />
+                <span class="input-suffix">kcal</span>
+              </div>
+            </div>
+            <input
+              type="range"
+              id="daily-calories-slider"
+              class="range-slider"
+              min="1000"
+              max="4000"
+              step="25"
+              aria-label="Daily calorie target slider"
+            />
+            <p class="helper-note" id="calories-same-note"></p>
+          </div>
+
+          <div id="calories-week-panel" class="calorie-subpanel" hidden>
+            <div class="subpanel-toolbar">
+              <span class="helper-note" id="week-summary-note"></span>
+              <button type="button" class="text-action" id="fill-weeks-btn">Reset weeks to base</button>
+            </div>
+            <div class="schedule-list" id="weekly-inputs-list"></div>
+          </div>
+
+          <div id="calories-day-panel" class="calorie-subpanel" hidden>
+            <div class="subpanel-toolbar">
+              <span class="helper-note" id="weekday-summary-note"></span>
+              <button type="button" class="text-action" id="fill-weekdays-btn">Match all weekdays</button>
+            </div>
+            <div class="weekday-list" id="weekday-inputs-list"></div>
+          </div>
+        </div>
+      </form>
+
+      <!-- Right Column: Live Forecast Output -->
+      <div class="output-stage">
+        <section class="summary-surface" aria-label="Projected weight summary">
+          <div class="outcome-top">
+            <div class="outcome-primary">
+              <p class="metric-label" id="projected-date-label">Projected weight</p>
+              <div class="outcome-figure-row">
+                <span class="outcome-weight" id="projected-weight-val">77.8 kg</span>
+                <span class="outcome-delta" id="projected-delta-val">-7.2 kg</span>
+              </div>
+              <p class="metric-sub" id="projected-span-sub"></p>
+            </div>
+
+            <div class="bmi-progress-block">
+              <div class="bmi-header-line">
+                <span class="metric-label">BMI trajectory</span>
+                <span class="bmi-values" id="bmi-shift-text">27.8 to 25.4</span>
+              </div>
+              <div class="bmi-bar" aria-hidden="true">
+                <div class="bmi-zone zone-under"></div>
+                <div class="bmi-zone zone-healthy"></div>
+                <div class="bmi-zone zone-over"></div>
+                <div class="bmi-zone zone-obese"></div>
+                <span class="bmi-marker marker-start" id="bmi-marker-start" title="Starting BMI"></span>
+                <span class="bmi-marker marker-end" id="bmi-marker-end" title="Projected BMI"></span>
+              </div>
+              <div class="bmi-caption-row">
+                <span id="bmi-now-caption">Now: 27.8 (Overweight)</span>
+                <span id="bmi-end-caption">Target: 25.4 (Overweight)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi-cell">
+              <span class="metric-label">BMR</span>
+              <strong class="kpi-value" id="kpi-bmr">1,789</strong>
+              <span class="metric-sub">kcal at rest</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="metric-label">Step burn</span>
+              <strong class="kpi-value" id="kpi-step-burn">+401</strong>
+              <span class="metric-sub" id="kpi-step-sub">kcal from 10k steps</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="metric-label">TDEE</span>
+              <strong class="kpi-value" id="kpi-tdee">2,458</strong>
+              <span class="metric-sub">kcal maintenance</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="metric-label">Daily balance</span>
+              <strong class="kpi-value" id="kpi-balance">-608</strong>
+              <span class="metric-sub" id="kpi-balance-sub">kcal/day deficit</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="viz-surface" aria-label="Projection chart and daily table">
+          <div class="viz-header">
+            <div>
+              <h2 class="panel-heading">Weight trajectory</h2>
+              <p class="metric-sub" id="viz-meta-line"></p>
+            </div>
+
+            <fieldset class="segmented" aria-label="Projection view">
+              <input type="radio" name="viewMode" id="view-graph" value="graph" checked />
+              <label for="view-graph">Graph</label>
+              <input type="radio" name="viewMode" id="view-table" value="table" />
+              <label for="view-table">Table</label>
+            </fieldset>
+          </div>
+
+          <div id="graph-view" class="graph-stage">
+            <div class="chart-wrapper">
+              <div id="chart-container" class="chart-container"></div>
+              <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+            </div>
+          </div>
+
+          <div id="table-view" class="table-stage" hidden>
+            <div class="table-toolbar">
+              <p class="metric-sub" id="table-count-label"></p>
+              <button type="button" class="btn-primary" id="export-csv-btn">Download CSV</button>
+            </div>
+            <div class="table-scroll">
+              <table class="projection-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th class="num">Weight</th>
+                    <th class="num">Change</th>
+                    <th class="num">Intake</th>
+                    <th class="num">Step burn</th>
+                    <th class="num">TDEE</th>
+                    <th class="num">Balance</th>
+                    <th class="num">BMI</th>
+                  </tr>
+                </thead>
+                <tbody id="projection-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Below the Fold: Interactive Step Comparison & Methodology -->
+    <section class="insights-section" aria-labelledby="steps-impact-heading">
+      <div class="insights-grid">
+        <div class="sensitivity-panel">
+          <h2 id="steps-impact-heading" class="section-heading">See how extra daily steps shift your finish line</h2>
+          <p class="body-prose">
+            Keeping your current body stats and calorie plan fixed, compare where your weight lands across five daily step levels. Select any row to apply that step goal immediately.
+          </p>
+          <div class="sensitivity-list" id="sensitivity-list" role="listbox" aria-label="Step level comparison"></div>
+        </div>
+
+        <div class="methodology-panel">
+          <h2 class="section-heading">How StepScale models daily burn</h2>
+          <p class="body-prose">
+            Each day in your forecast updates from the previous day's projected weight using 7,700 kcal per kilogram (about 3,500 kcal per pound) of body mass change, so your energy burn adapts as you get lighter or heavier.
+          </p>
+          <ul class="method-list">
+            <li>
+              <strong>Resting metabolism (BMR):</strong> Calculated daily with the Mifflin-St Jeor equation from your projected weight, height, age, and sex unless you enable a custom BMR.
+            </li>
+            <li>
+              <strong>Baseline daily living:</strong> Adds 15% above BMR to account for the thermic effect of food and non-walking seated movement.
+            </li>
+            <li>
+              <strong>Step energy burn:</strong> Estimates your stride length from your height and sex, multiplies by your daily steps to get walking distance, and applies 0.65 kcal per kg per km.
+            </li>
+          </ul>
+          <p class="method-disclaimer">
+            Estimate only. Real-world scale weight fluctuates with hydration, glycogen, sodium, sleep, and day-to-day adherence.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-note">
+        StepScale runs entirely on your device and works offline once installed. Your inputs stay saved in local browser storage.
+      </p>
+      <button type="button" class="text-action" id="reset-defaults-btn">Reset defaults</button>
+    </div>
+  </footer>
+
+  <!-- Lightweight iOS / Manual Install Sheet -->
+  <dialog class="install-dialog" id="install-dialog" aria-labelledby="install-dialog-title">
+    <div class="dialog-inner">
+      <h2 id="install-dialog-title" class="panel-heading">Install StepScale on your device</h2>
+      <p class="body-prose" id="install-dialog-copy">
+        Add StepScale to your home screen for full-screen access and offline calculations.
+      </p>
+      <ol class="dialog-steps" id="install-dialog-steps">
+        <li>Open your browser's share or menu button.</li>
+        <li>Choose <strong>Add to Home Screen</strong> or <strong>Install app</strong>.</li>
+        <li>Confirm to launch StepScale like a native app.</li>
+      </ol>
+      <div class="dialog-actions">
+        <button type="button" class="btn-primary" id="close-install-dialog">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
